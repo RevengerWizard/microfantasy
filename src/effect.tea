@@ -8,6 +8,7 @@ export class Effect
     {
         self.x = x
         self.y = y
+        self.type = "effect"
         self.timer = 0
         self.duration = duration
         self.particles = ParticleEmitter.new(config)
@@ -26,8 +27,12 @@ export class Effect
         }
     }
 
-    function draw(x=0, y=0)
+    function drawParticles(x=0, y=0)
     {
         self.particles.draw(x, y)
+    }
+
+    function draw(x=0, y=0)
+    {
     }
 }

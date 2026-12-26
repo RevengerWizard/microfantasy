@@ -57,6 +57,7 @@ export class Sword : Weapon
         self.state = 'none'
         self.speed = 0.2
         self.sound = micro.Source.fromData(micro.Data.fromFile("sound/slice.ogg"))
+        self.sound.setGain(0.25)
     }
 
     function loadEvents()

@@ -45,6 +45,9 @@ from "src/key" import Key
 from "src/coin" import Coin
 from "src/weapon" import Sword, Axe, Bow
 from "src/torch" import Torch
+from "src/door" import Door
+from "src/totem" import Totem
+from "src/spike" import Spike
 
 const entityMap = {
     wizard = Wizard,
@@ -58,7 +61,35 @@ const entityMap = {
     bow = Bow,
     sword = Sword,
     axe = Axe,
-    torch = Torch
+    torch = Torch,
+    door = Door,
+    totem = Totem,
+    spike = Spike
+}
+
+export function openDoor(tileX, tileY)
+{
+    const doorTiles = [75, 76, 87, 88]
+    for const layer in tilemap.layers
+    {
+        if layer['type'] == "tilelayer"
+        {
+            for var row = 0; row < 2; row += 1
+            {
+                for var column = 0; column < 2; column += 1
+                {
+                    const x = tileX + column
+                    const y = tileY + row
+                    if x >= 0 and x < layer['width'] and y >= 0 and y < layer['height']
+                    {
+                        const gid = doorTiles[row * 2 + column]
+                        layer['data'][y][x] = tilemap.tiles[gid]
+                    }
+                }
+            }
+            tilemap.setSpriteQuads(layer)
+        }
+    }
 }
 
 var checkpointX = 80
@@ -99,8 +130,8 @@ function spawn(addDefaults=false)
             const ent = entityMap.get(v['type'])
             if ent
             {
-                const x = math.round(v['x'] + v['width'] / 2)
-                const y = math.round(v['y'] + v['height'] / 2)
+                const x = math.floor(v['x'] / 8) * 8
+                const y = math.floor(v['y'] / 8) * 8
                 const obj = ent.new(x, y, v['name'])
             }
         }
@@ -158,6 +189,13 @@ export function update(dt)
 export function draw(x=0, y=0)
 {
     tilemap.draw(x, y)
+    for const ent in entities
+    {
+        if ent.type == "torch" or ent.type == "totem" or ent.type == "effect"
+        {
+            ent.drawParticles(x, y)
+        }
+    }
     for const ent in entities
     {
         ent.draw(x, y)

@@ -45,6 +45,7 @@ export class Potion : Item
         }
 
         self.sound = micro.Source.fromData(micro.Data.fromFile("sound/itempickup.ogg"))
+        self.sound.setGain(0.25)
     }
 
     function pick()

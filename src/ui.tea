@@ -34,6 +34,13 @@ export function damage(amount=1)
     setHearts(hearts - amount)
 }
 
+export function heal(amount=1)
+{
+    const previousHearts = hearts
+    setHearts(hearts + amount)
+    return hearts > previousHearts
+}
+
 export function collect(amount=1)
 {
     xp += amount

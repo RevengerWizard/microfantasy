@@ -1,0 +1,101 @@
+import "src/level" as level
+import "src/ui" as ui
+
+from "src/particle" import ParticleEmitter
+
+export class Totem
+{
+    new(x, y, name="totem")
+    {
+        self.x = x
+        self.y = y
+        self.w = 8
+        self.h = 8
+        self.type = "totem"
+        self.name = name
+        self.cooldown = 0
+        self.isBursting = false
+        self.fireSound = micro.Source.fromData(micro.Data.fromFile("sound/fire.ogg"))
+        self.fireSound.setGain(0.25)
+        self.emitter = ParticleEmitter.new({
+            imagePath = "asset/particle_red.png",
+            position = {x = x + 4, y = y + 2},
+            spawnRate = 0.04,
+            velocityRange = {
+                minX = -2,
+                maxX = 2,
+                minY = -9,
+                maxY = -7
+            },
+            lifetimeRange = {min = 0.35, max = 0.55},
+            gravity = {x = 0, y = 2},
+            spread = {x = 1, y = 0},
+            maxParticles = 8,
+            sizeRange = {min = 0.35, max = 0.6},
+            rotationSpeed = {min = -0.5, max = 0.5},
+            turbulence = {x = 0.8, y = 0.5},
+            emissionShape = "point",
+            emissionRadius = 0,
+            fadeInTime = 0.03,
+            fadeOutTime = 0.12
+        })
+        self.emitter.start()
+        level.addEntity(self)
+        level.addWorld(self)
+    }
+
+    function activate()
+    {
+        if self.cooldown <= 0
+        {
+            if ui.heal(1)
+            {
+                self.cooldown = 20
+                self.emitter.stop()
+                self.emitter.clear()
+                self.emitter.maxParticles = 24
+                self.emitter.velocityRange = {minX = -32, maxX = 32, minY = -32, maxY = 8}
+                self.emitter.lifetimeRange = {min = 0.25, max = 0.4}
+                self.emitter.gravity = {x = 0, y = 12}
+                self.emitter.turbulence = {x = 1, y = 1}
+                self.emitter.emit(24)
+                self.isBursting = true
+                self.fireSound.play(true)
+            }
+        }
+    }
+
+    function update(dt)
+    {
+        if self.cooldown > 0
+        {
+            self.cooldown -= dt
+            if self.cooldown <= 0
+            {
+                self.cooldown = 0
+                self.emitter.start()
+            }
+        }
+
+        self.emitter.update(dt)
+        if self.isBursting and not self.emitter.hasActiveParticles()
+        {
+            self.emitter.clear()
+            self.emitter.maxParticles = 8
+            self.emitter.velocityRange = {minX = -2, maxX = 2, minY = -9, maxY = -7}
+            self.emitter.lifetimeRange = {min = 0.35, max = 0.55}
+            self.emitter.gravity = {x = 0, y = 2}
+            self.emitter.turbulence = {x = 0.8, y = 0.5}
+            self.isBursting = false
+        }
+    }
+
+    function drawParticles(x=0, y=0)
+    {
+        self.emitter.draw(x, y + 4)
+    }
+
+    function draw(x=0, y=0)
+    {
+    }
+}

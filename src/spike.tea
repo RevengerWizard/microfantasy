@@ -1,0 +1,45 @@
+import "src/level" as level
+
+export class Spike
+{
+    new(x, y, name="spike")
+    {
+        self.x = x
+        self.y = y + 4
+        self.w = 8
+        self.h = 4
+        self.type = "spike"
+        self.name = name
+        self.isTouchingPlayer = false
+        level.addEntity(self)
+        level.addWorld(self)
+    }
+
+    function update(dt)
+    {
+        const world = level.getWorld()
+        const player = level.getPlayer()
+        const items = world.queryRect(self.x, self.y, self.w, self.h)
+        var isTouchingPlayer = false
+
+        for const item in items
+        {
+            if item == player
+            {
+                isTouchingPlayer = true
+                if not self.isTouchingPlayer
+                {
+                    const direction = player.x + player.w / 2 >= self.x + self.w / 2 ? 1 : -1
+                    player.hit(direction)
+                }
+                break
+            }
+        }
+
+        self.isTouchingPlayer = isTouchingPlayer
+    }
+
+    function draw(x=0, y=0)
+    {
+    }
+}

@@ -36,7 +36,11 @@ export class Player
         self.isHit = false
         self.hitTimer = 0
         self.hitDuration = 0.2
+        self.fallPeakY = nil
+        self.landSound = micro.Source.fromData(micro.Data.fromFile("sound/land.ogg"))
+        self.landSound.setGain(0.25)
         self.jumpSound = micro.Source.fromData(micro.Data.fromFile("sound/jump.ogg"))
+        self.jumpSound.setGain(0.25)
         self.bloodEffect = {
             imagePath = "asset/particle_blood.png",
             spawnRate = 0.01,
@@ -122,6 +126,18 @@ export class Player
             ui.collect()
             item.pick()
         }
+        case 'door'
+        {
+            if micro.keyboard.wasPressed('up')
+            {
+                item.open()
+                self.interactedWithObject = true
+            }
+        }
+        case 'totem'
+        {
+            item.activate()
+        }
         case 'key'
         {
             item.setTarget(self)
@@ -151,6 +167,7 @@ export class Player
         self.sprite.update(dt)
 
         self.isClimb = false
+        self.interactedWithObject = false
 
         // interaction
         const items = world.queryRect(self.x, self.y, self.w, self.h, function(item, other) {
@@ -227,7 +244,7 @@ export class Player
             self.dx = self.dx / (1 + self.damping * dt)
             self.dy = self.dy / (1 + self.damping * dt)
 
-            if micro.keyboard.wasPressed('up') and (not self.isJump) and self.isGround
+            if micro.keyboard.wasPressed('up') and not self.interactedWithObject and (not self.isJump) and self.isGround
             {
                 self.isJump = true
                 self.isGround = false
@@ -280,9 +297,18 @@ export class Player
 
         if self.dx != 0 or self.dy != 0
         {
+            if not self.isGround and self.fallPeakY == nil
+            {
+                self.fallPeakY = self.y
+            }
+
             const res = world.move(self, self.x + self.dx, self.y + self.dy, filter)
             self.x = res[0]
             self.y = res[1]
+            if self.fallPeakY != nil
+            {
+                self.fallPeakY = math.min(self.fallPeakY, self.y)
+            }
             const cols = res[2]
 
             // collisions
@@ -293,6 +319,14 @@ export class Player
                     if cols[i]['normal']['y'] == -1
                     {
                         self.dy = 0
+                        if not self.isGround
+                        {
+                            if self.fallPeakY != nil and self.y - self.fallPeakY >= 10
+                            {
+                                self.landSound.play(true)
+                            }
+                        }
+                        self.fallPeakY = nil
                         self.isGround = true
                         self.isJump = false
                     }
@@ -311,6 +345,10 @@ export class Player
             else
             {
                 self.isGround = false
+                if self.fallPeakY == nil
+                {
+                    self.fallPeakY = self.y
+                }
             }
         }
 

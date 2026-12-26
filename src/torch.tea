@@ -15,6 +15,8 @@ export class Torch
         self.type = "torch"
         self.name = name
         self.active = false
+        self.fireSound = micro.Source.fromData(micro.Data.fromFile("sound/fire.ogg"))
+        self.fireSound.setGain(0.25)
         self.emitter = ParticleEmitter.new({
             imagePath = "asset/particle_fire.png",
             position = {x = x, y = y - 4},
@@ -28,7 +30,7 @@ export class Torch
             lifetimeRange = {min = 0.4, max = 1.5},
             gravity = {x = 8, y = -8},
             spread = {x = 0, y = 0},
-            maxParticles = 30,
+            maxParticles = 4,
             sizeRange = {min = 0.35, max = 0.65},
             rotationSpeed = {min = -math.pi, max = math.pi},
             turbulence = {x = 3.2, y = 1.5},
@@ -38,13 +40,14 @@ export class Torch
             fadeOutTime = 0.1
         })
         self.emitter.start()
+        self.emitter.sizeRange = {min = 0.1, max = 0.2}
         level.addEntity(self)
         level.addWorld(self)
     }
 
     function update(dt)
     {
-        self.emitter.setPosition(self.x, self.y - 4)
+        self.emitter.setPosition(self.x + 4, self.y - 4)
         self.emitter.update(dt)
 
         const player = level.getPlayer()
@@ -54,16 +57,25 @@ export class Torch
         {
             if item == player
             {
-                self.active = true
-                self.emitter.sizeRange = {min = 1, max = 1.5}
-                level.setCheckpoint(self.x, self.y)
+                if not self.active
+                {
+                    self.active = true
+                    self.emitter.maxParticles = 30
+                    self.emitter.sizeRange = {min = 1, max = 45.5}
+                    self.fireSound.play(true)
+                    level.setCheckpoint(self.x, self.y)
+                }
                 break
             }
         }
     }
 
-    function draw(x=0, y=0)
+    function drawParticles(x=0, y=0)
     {
         self.emitter.draw(x, y)
+    }
+
+    function draw(x=0, y=0)
+    {
     }
 }

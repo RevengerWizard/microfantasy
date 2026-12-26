@@ -1,0 +1,39 @@
+import math
+
+import "src/level" as level
+
+export class Door
+{
+    new(x, y, name="door")
+    {
+        print(x, y)
+        self.x = x
+        self.y = y
+        self.w = 16
+        self.h = 16
+        self.type = "door"
+        self.name = name
+        self.isOpen = false
+        level.addEntity(self)
+        level.addWorld(self)
+    }
+
+    function open()
+    {
+        if self.isOpen
+        {
+            return
+        }
+
+        self.isOpen = true
+        level.openDoor(math.floor(self.x / 8), math.floor(self.y / 8))
+    }
+
+    function update(dt)
+    {
+    }
+
+    function draw(x=0, y=0)
+    {
+    }
+}
