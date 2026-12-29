@@ -6,6 +6,7 @@ import "src/debug" as debug
 import "src/ui" as ui
 import "src/scene" as scene
 import "src/tilemap" as tilemapEditor
+import "src/particle_editor" as particleEditor
 
 from "src/player" import Player
 from "src/camera" import Camera
@@ -18,10 +19,12 @@ var camera
 var player
 var debug1 = false
 var debug2 = false
+var returnScene = "game"
 var mx, my = 0, 0
 
 function updateGame(dt)
 {
+    debug.update(dt)
     level.update(dt)
     camera.update(dt)
 
@@ -63,7 +66,10 @@ function startEditorGame()
     level.reset()
     level.setWorld(bump.newWorld(16))
     level.loadMap(tilemapEditor.getData())
-    player = Player.new(x, y, "basic_green")
+    const spawn = level.getPlayerSpawn()
+    const playerX = spawn and spawn[0] or x
+    const playerY = spawn and spawn[1] or y
+    player = Player.new(playerX, playerY, "basic_green")
     scene.change("game")
 }
 
@@ -71,10 +77,13 @@ function micro.load()
 {
     const world = bump.newWorld(16)
     level.setWorld(world)
-    level.load("tilemap/platform")
+    level.load("tilemap/editor")
     ui.load()
 
-    player = Player.new(x, y, "basic_green")
+    const spawn = level.getPlayerSpawn()
+    const playerX = spawn and spawn[0] or x
+    const playerY = spawn and spawn[1] or y
+    player = Player.new(playerX, playerY, "basic_green")
 
     camera = Camera.new(0, 0, {
         speed = 180,
@@ -96,8 +105,14 @@ function micro.load()
     })
     scene.register("editor", {
         enter = tilemapEditor.enter,
-        update = tilemapEditor.update,
-        draw = tilemapEditor.draw,
+        update = function(dt) {
+            debug.update(dt)
+            tilemapEditor.update(dt)
+        },
+        draw = function() {
+            tilemapEditor.draw()
+            debug.draw()
+        },
         keydown = function(key) {
             tilemapEditor.keydown(key)
             if key == "enter"
@@ -107,6 +122,18 @@ function micro.load()
         },
         mousedown = tilemapEditor.mousedown,
         mouseup = tilemapEditor.mouseup
+    })
+    scene.register("particle", {
+        enter = particleEditor.enter,
+        update = function(dt) {
+            debug.update(dt)
+            particleEditor.update(dt)
+        },
+        draw = function() {
+            particleEditor.draw()
+            debug.draw()
+        },
+        keydown = particleEditor.keydown
     })
     scene.change("game")
 }
@@ -162,12 +189,34 @@ function micro.keydown(key)
     if key == 'f3'
     {
         debug1 = not debug1
-        debug.setVisible(debug1)
+        debug.setStatsVisible(debug1)
     }
-    if debug1 and key == 'f2'
+    if key == 'f2'
     {
         debug2 = not debug2
+        debug.setVisible(debug2)
         debug.setFocused(debug2)
+    }
+    if key == 'f5'
+    {
+        if scene.getName() == "particle"
+        {
+            scene.change(returnScene)
+        }
+        else
+        {
+            returnScene = scene.getName()
+            scene.change("particle")
+        }
+    }
+    if debug.getVisible()
+    {
+        return
+    }
+    if key == 'enter' and player.isDead
+    {
+        player.respawn()
+        return
     }
     if key == 'p'
     {
@@ -180,8 +229,18 @@ function micro.keydown(key)
     scene.keydown(key)
 }
 
+function micro.keyup(key)
+{
+    debug._event("keyup", key)
+}
+
 function micro.mousedown(button)
 {
+    if debug.getVisible()
+    {
+        debug.mousedown(button)
+        return
+    }
     scene.mousedown(button)
 }
 

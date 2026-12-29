@@ -6,6 +6,7 @@ import "lib/sti/utils" as utils
 
 const entities = []
 var player
+var playerSpawn
 var tilemap
 var world
 
@@ -112,8 +113,9 @@ export function getCheckpoint()
     return [checkpointX, checkpointY]
 }
 
-function spawn(addDefaults=false)
+function spawn()
 {
+    playerSpawn = nil
     var objects
     for const layer in tilemap.layers
     {
@@ -127,26 +129,36 @@ function spawn(addDefaults=false)
     {
         for const v in objects
         {
-            const ent = entityMap.get(v['type'])
-            if ent
+            if v['type'] == 'player'
             {
-                const x = math.floor(v['x'] / 8) * 8
-                const y = math.floor(v['y'] / 8) * 8
-                const obj = ent.new(x, y, v['name'])
+                if playerSpawn
+                {
+                    error("Map contains more than one player")
+                }
+                playerSpawn = [math.floor(v['x'] / 8) * 8,
+                    math.floor(v['y'] / 8) * 8]
+            }
+            else
+            {
+                const ent = entityMap.get(v['type'])
+                if ent
+                {
+                    const x = math.floor(v['x'] / 8) * 8
+                    const y = math.floor(v['y'] / 8) * 8
+                    const obj = ent.new(x, y, v['name'])
+                }
             }
         }
     }
 
-    if addDefaults
-    {
-        Bow.new(130, 70, "bow")
-        Sword.new(105, 70, "sword")
-        Axe.new(95, 70, "axe")
-        Wizard.new(35, 40, "wizard_red_staff")
-    }
 }
 
-export function load(name, addDefaults=true)
+export function getPlayerSpawn()
+{
+    return playerSpawn
+}
+
+export function load(name)
 {
     const hasPlayer = player != nil
     if hasPlayer
@@ -164,13 +176,13 @@ export function load(name, addDefaults=true)
     resetCheckpoint()
     tilemap = sti.load(utils.deepcopy(data))
     sti.plugin.bump_init(tilemap, world)
-    spawn(addDefaults)
+    spawn()
 
     if hasPlayer
     {
-        const checkpoint = getCheckpoint()
-        player.x = checkpoint[0]
-        player.y = checkpoint[1]
+        const start = playerSpawn or getCheckpoint()
+        player.x = start[0]
+        player.y = start[1]
         player.dx = 0
         player.dy = 0
         world.add(player, player.x, player.y, player.w, player.h)
@@ -213,7 +225,9 @@ export function spawnEntity(x, y, type, name)
     if entity
     {
         entity.new(x, y, name)
+        return true
     }
+    return false
 }
 
 export function addEntity(ent)
@@ -242,7 +256,7 @@ export function reset()
     }
 }
 
-export function loadData(data, addDefaults=false)
+export function loadData(data)
 {
     const hasPlayer = player != nil
     if hasPlayer
@@ -259,13 +273,13 @@ export function loadData(data, addDefaults=false)
     resetCheckpoint()
     tilemap = sti.load(utils.deepcopy(data))
     sti.plugin.bump_init(tilemap, world)
-    spawn(addDefaults)
+    spawn()
 
     if hasPlayer
     {
-        const checkpoint = getCheckpoint()
-        player.x = checkpoint[0]
-        player.y = checkpoint[1]
+        const start = playerSpawn or getCheckpoint()
+        player.x = start[0]
+        player.y = start[1]
         player.dx = 0
         player.dy = 0
         world.add(player, player.x, player.y, player.w, player.h)
@@ -280,6 +294,11 @@ export function loadMap(data)
 export function getPlayer()
 {
     return player
+}
+
+export function getEntities()
+{
+    return entities
 }
 
 export function deleteEntity(ent)

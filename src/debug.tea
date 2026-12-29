@@ -2,8 +2,13 @@ var font
 var inited = false
 var enabled = false
 var focused = false
+var statsEnabled = false
 const indicators = []
 var inputbuf = ""
+var inputCursor = 0
+var backspaceTimer = 0
+var ctrlDown = false
+const output = []
 
 var indicatorIdx = -1
 var textRegionWidth = 20
@@ -39,20 +44,67 @@ export function setOffset(x, y)
 
 import "src/helper" as helper
 
+var writeOutput
+
+function showHelp()
+{
+    writeOutput("Debug commands:")
+    writeOutput("  /help                 Show this help")
+    writeOutput("  /clear                Clear console output")
+    writeOutput("  /list                 List scene entities")
+    writeOutput("  /spawn <x> <y> <type> [variant]")
+    writeOutput("  /load <tilemap>       Load a tilemap")
+    writeOutput("Click an entity while the debug overlay is open to inspect it.")
+}
+
+writeOutput = function(text)
+{
+    output.add(tostring(text))
+    if output.len > 200
+    {
+        output.delete(0)
+    }
+}
+
+function listEntities()
+{
+    import "src/level" as level
+    const player = level.getPlayer()
+    if player
+    {
+        writeOutput("player ${player.name} at (${player.x}, ${player.y})")
+    }
+
+    const entities = level.getEntities()
+    for const ent in entities
+    {
+        writeOutput("${ent.type} ${ent.name} at (${ent.x}, ${ent.y})")
+    }
+    writeOutput("${entities.len + (player and 1 or 0)} entities")
+}
+
 function prompt(text)
 {
     text = text.strip()
 
     if text[0] != "/"
     {
-        return print("Invalid command. Commands must start with '/'.")
+        return writeOutput("Invalid command. Commands must start with '/'.")
     }
 
     const parts = text.split(" ")
     const command = parts[0][1:]    // Remove leading '/'
 
-    if command == "spawn"
+    if command == "help"
     {
+        showHelp()
+    }
+    else if command == "spawn"
+    {
+        if parts.len < 4
+        {
+            return writeOutput("usage: /spawn <x> <y> <type> [variant]")
+        }
         const x = tonumber(parts[1])
         const y = tonumber(parts[2])
         const type = parts[3]
@@ -61,73 +113,248 @@ function prompt(text)
 
         if x == nil or y == nil
         {
-            return error("x and y must be numbers")
+            return writeOutput("x and y must be numbers")
         }
 
         import "src/level" as level
-        level.spawnEntity(x + offx, y + offy, type, name)
-
-        print("Spawned entity: ${name} (${type}) at (${x}, ${y})")
+        if level.spawnEntity(x + offx, y + offy, type, name)
+        {
+            writeOutput("Spawned entity: ${name} (${type}) at (${x}, ${y})")
+        }
+        else
+        {
+            writeOutput("Unknown entity type: ${type}")
+        }
+    }
+    else if command == "list"
+    {
+        listEntities()
+    }
+    else if command == "clear"
+    {
+        output.clear()
     }
     else if command == "load"
     {
-        const name = parts[1]
-        if not name
+        if parts.len < 2
         {
-            return error("usage: /load <name>")
+            return writeOutput("usage: /load <tilemap>")
         }
+        const name = parts[1]
 
         import "src/level" as level
         from "tilemap/${name}" import data
         import "src/tilemap" as tilemapEditor
         tilemapEditor.loadData(data)
-        level.loadData(data, false)
-        print("Loaded tilemap: ${name}")
+        level.loadData(data)
+        writeOutput("Loaded tilemap: ${name}")
     }
     else
     {
-        print("Unknown command: ${command}")
+        writeOutput("Unknown command: ${command}")
     }
 }
 
+var deleteCharacter, deleteWordBackward, deleteForward
+
 export function _event(event, data)
 {
+    if data in ["left control", "right control", "left ctrl", "right ctrl",
+        "left_control", "right_control", "lctrl", "rctrl", "control", "ctrl"]
+    {
+        if event == "keydown" { ctrlDown = true }
+        else if event == "keyup" { ctrlDown = false }
+        return
+    }
+
     if event == "keydown" and enabled and focused
     {
         if data == "backspace"
         {
-            inputbuf = inputbuf[0:-1]
+            if ctrlDown
+            {
+                deleteWordBackward()
+            }
+            else
+            {
+                deleteCharacter()
+            }
+            backspaceTimer = 0.35
+        }
+        else if data == "delete"
+        {
+            deleteForward()
+            backspaceTimer = 0.35
+        }
+        else if data == "left"
+        {
+            inputCursor = math.max(0, inputCursor - 1)
+        }
+        else if data == "right"
+        {
+            inputCursor = math.min(inputbuf.len, inputCursor + 1)
+        }
+        else if data == "home"
+        {
+            inputCursor = 0
+        }
+        else if data == "end"
+        {
+            inputCursor = inputbuf.len
         }
         else if data == "enter"
         {
             prompt(inputbuf)
             inputbuf = ""
+            inputCursor = 0
         }
     }
     else if event == "textinput" and enabled and focused
     {
-        inputbuf += data
+        inputbuf = inputbuf[0:inputCursor] + data + inputbuf[inputCursor:]
+        inputCursor += data.len
+    }
+}
+
+deleteCharacter = function()
+{
+    if inputCursor > 0
+    {
+        inputbuf = inputbuf[0:inputCursor - 1] + inputbuf[inputCursor:]
+        inputCursor -= 1
+    }
+}
+
+deleteWordBackward = function()
+{
+    var start = inputCursor
+    while start > 0 and inputbuf[start - 1:start] == " "
+    {
+        start -= 1
+    }
+    while start > 0 and inputbuf[start - 1:start] != " "
+    {
+        start -= 1
+    }
+    inputbuf = inputbuf[0:start] + inputbuf[inputCursor:]
+    inputCursor = start
+}
+
+deleteForward = function()
+{
+    if inputCursor >= inputbuf.len { return }
+    if ctrlDown
+    {
+        var end = inputCursor
+        while end < inputbuf.len and inputbuf[end:end + 1] == " "
+        {
+            end += 1
+        }
+        while end < inputbuf.len and inputbuf[end:end + 1] != " "
+        {
+            end += 1
+        }
+        inputbuf = inputbuf[0:inputCursor] + inputbuf[end:]
+    }
+    else
+    {
+        inputbuf = inputbuf[0:inputCursor] + inputbuf[inputCursor + 1:]
+    }
+}
+
+export function update(dt)
+{
+    if enabled and focused and micro.keyboard.isDown("backspace", "delete")
+    {
+        backspaceTimer -= dt
+        if backspaceTimer <= 0
+        {
+            if ctrlDown and
+                micro.keyboard.isDown("backspace")
+            {
+                deleteWordBackward()
+            }
+            else if micro.keyboard.isDown("backspace")
+            {
+                deleteCharacter()
+            }
+            else
+            {
+                deleteForward()
+            }
+            backspaceTimer = 0.045
+        }
+    }
+    else
+    {
+        backspaceTimer = 0
+    }
+}
+
+export function mousedown(button)
+{
+    if not enabled or button != "left" { return }
+
+    import "src/level" as level
+    const world = level.getWorld()
+    const entities = level.getEntities()
+    const x = micro.mouse.getX() + offx
+    const y = micro.mouse.getY() + offy
+    const hits = world.queryPoint(x, y, function(item) {
+        return entities.index(item) != -1 or item == level.getPlayer()
+    })
+
+    if hits.len > 0
+    {
+        const ent = hits[hits.len - 1]
+        writeOutput("--- entity ---")
+        writeOutput("type: ${ent.type}")
+        writeOutput("name: ${ent.name}")
+        writeOutput("position: (${ent.x}, ${ent.y})")
+        writeOutput("size: ${ent.w} x ${ent.h}")
+        writeOutput("velocity: (${ent.dx}, ${ent.dy})")
+
+        if hasattr(ent, "health") { writeOutput("health: ${ent.health}") }
+
+        if hasattr(ent, "state") { writeOutput("state: ${ent.state}") }
+        if hasattr(ent, "currentBehavior") { writeOutput("behavior: ${ent.currentBehavior}") }
+        if hasattr(ent, "isHit") { writeOutput("isHit: ${ent.isHit}") }
+    }
+    else
+    {
+        writeOutput("No entity at (${x}, ${y})")
     }
 }
 
 export function draw()
 {
-    if not enabled { return }
+    if not enabled and not statsEnabled { return }
 
-    for const v in indicators
+    if statsEnabled
     {
-        v()
+        for const v in indicators
+        {
+            v()
+        }
     }
 
     // Draw console input text
     var w = 300
-    if focused
+    if enabled and focused
     {
-        var h = font.getHeight()
-        var y = micro.gfx.screen.getHeight() - 8 - h
-        var caret = (micro.timer.getTime() % 0.6 < 0.3) and "_" or ""
+        const h = font.getHeight()
+        const screenHeight = micro.gfx.screen.getHeight()
+        const y = screenHeight - 8 - h
+        const maxLines = math.floor((screenHeight / 2) / h)
+        const lineCount = math.min(output.len, maxLines)
+        for var i = 0; i < lineCount; i += 1
+        {
+            micro.gfx.print(output[output.len - 1 - i], 8, y - h * (i + 1))
+        }
+
+        const caret = (micro.timer.getTime() % 0.6 < 0.3) and "_" or " "
         w = math.max(w, font.getWidth(inputbuf + "_"))
-        micro.gfx.print(inputbuf + caret, 8, y)
+        micro.gfx.print(inputbuf[0:inputCursor] + caret + inputbuf[inputCursor:], 8, y)
     }
 }
 
@@ -179,9 +406,21 @@ export function getVisible()
     return enabled
 }
 
+export function setStatsVisible(x)
+{
+    statsEnabled = x and true or false
+    if statsEnabled and not inited
+    {
+        init()
+    }
+}
+
 export function setFocused(x)
 {
     focused = x and true or false
+    backspaceTimer = 0
+    inputCursor = inputbuf.len
+    if not focused { ctrlDown = false }
 }
 
 export function getFocused()

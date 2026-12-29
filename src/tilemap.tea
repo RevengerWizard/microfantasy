@@ -37,6 +37,7 @@ var initialized = false
 var enter
 
 const entityCatalog = [
+    {type = "player", name = "basic_green"},
     {type = "dwarf", name = "dwarf"},
     {type = "oldman", name = "oldman"},
     {type = "barbarian", name = "barbarian"},
@@ -735,16 +736,18 @@ function drawCanvas()
             const object = entityData[mapY][mapX]
             if object
             {
+                const color = object['type'] == "player" and [245, 70, 70] or
+                    [100, 220, 120]
                 micro.gfx.rect("fill",
                     object['x'] - scrollX * tileSize,
                     canvasY + object['y'] - scrollY * tileSize + 1,
                     3, 1,
-                    100, 220, 120, 255)
+                    color[0], color[1], color[2], 255)
                 micro.gfx.rect("fill",
                     object['x'] - scrollX * tileSize + 1,
                     canvasY + object['y'] - scrollY * tileSize,
                     1, 3,
-                    100, 220, 120, 255)
+                    color[0], color[1], color[2], 255)
             }
         }
     }
@@ -833,6 +836,8 @@ enter = function()
     status = "editor"
     dirty = false
     initialized = true
+    from "tilemap/editor" import data
+    loadData(data)
 }
 
 export {enter}

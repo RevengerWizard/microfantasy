@@ -18,7 +18,7 @@ export function filterSolid(item, other)
 
 function filterTarget(item, other)
 {
-    if item is Player
+    if item is Player and not item.isDead
     {
         return true
     }
@@ -50,6 +50,13 @@ export class Enemy
         self.hitDuration = 0.18
         self.knockbackDx = 0
         self.knockbackDy = 0
+        self.fallPeakY = self.y
+        self.fallDamage = 1
+        self.isGrounded = true
+        self.landSound = micro.Source.fromData(micro.Data.fromFile("sound/land.ogg"))
+        self.landSound.setGain(0.25)
+        self.thudSound = micro.Source.fromData(micro.Data.fromFile("sound/thud.ogg"))
+        self.thudSound.setGain(0.35)
         self.bloodEffect = {
             imagePath = "asset/particle_blood.png",
             spawnRate = 0.01,
@@ -158,7 +165,8 @@ export class Enemy
         const initialSpeed = random.random() * 0.8    // Random speed between 50-80
         const upwardSpeed = random.random() * 0.2     // Random upward boost between 40-60
 
-        const coin = Coin.new(self.x, self.y - 5, 'coin_gold')
+        const coinName = random.random() < 0.5 ? 'coin_silver' : 'coin_gold'
+        const coin = Coin.new(self.x, self.y - 5, coinName)
         coin.dx = initialSpeed * direction
         coin.dy = -upwardSpeed  // Negative for upward movement
     }
@@ -167,6 +175,7 @@ export class Enemy
     {
         if not self.isHit
         {
+            self.thudSound.play(true)
             self.health -= amount
             self.isHit = true
             self.hitTimer = self.hitDuration
@@ -203,6 +212,7 @@ export class Enemy
         const filter = level.filter
         const gravity = level.gravity
         self.sprite.update(dt)
+        if self.fallPeakY == nil { self.fallPeakY = self.y }
 
         // Edge detection
         const leftEdge = world.querySegment(self.x - 3, self.y, self.x - 3, self.y + 7, filterSolid)
@@ -288,11 +298,30 @@ export class Enemy
                 {
                     if cols[i]['normal']['y'] == -1
                     {
+                        if self.fallPeakY != nil and self.y - self.fallPeakY >= 10
+                        {
+                            self.thudSound.play(true)
+                            self.health -= self.fallDamage
+                            Effect.new(self.x + 2, self.y + 2, self.bloodEffect, 0.45, 5)
+                            if self.health <= 0
+                            {
+                                self.kill()
+                                return
+                            }
+                        }
+                        if not self.isGrounded
+                        {
+                            self.landSound.play(true)
+                        }
+                        self.isGrounded = true
+                        self.fallPeakY = nil
                         self.dy = 0
                     }
                     else if cols[i]['normal']['y'] == 1
                     {
                         self.dy = -self.dy / 4
+                        self.fallPeakY = self.y
+                        self.isGrounded = false
                     }
                     if cols[i]['normal']['x'] != 0
                     {
@@ -300,6 +329,19 @@ export class Enemy
                         self.knockbackDx = 0
                     }
                 }
+                var hasGroundCollision = false
+                for var i = 0; i < cols.len; i += 1
+                {
+                    if cols[i]['normal']['y'] == -1
+                    {
+                        hasGroundCollision = true
+                    }
+                }
+                if not hasGroundCollision { self.isGrounded = false }
+            }
+            else if self.fallPeakY == nil
+            {
+                self.fallPeakY = self.y
             }
         }
 
@@ -400,6 +442,22 @@ export class Barbarian : Enemy
     }
 }
 
+function addMeleeAttackEvents(enemy, frame)
+{
+    function attackHit(tag)
+    {
+        const world = level.getWorld()
+        const attackX = enemy.facing == -1 ? enemy.x - 10 : enemy.x + 4
+        const res = world.queryRect(attackX, enemy.y - 1, 10, 7, filterTarget)
+        if res.len > 0
+        {
+            res[0].hit(enemy.facing)
+        }
+    }
+
+    enemy.sprite.onFrame(frame, attackHit)
+}
+
 export class Dwarf : Enemy
 {
     new(x, y, name)
@@ -409,6 +467,7 @@ export class Dwarf : Enemy
         self.type = 'dwarf'
         self.idleChance = 0.01  // 1% chance per update to go idle
         self.sightRange = { left = 8, right = 10 }
+        addMeleeAttackEvents(self, 16)
     }
 
     function load()
@@ -448,6 +507,7 @@ export class Oldman : Enemy
         self.attackName = 'attack1'
         super(x, y, name)
         self.type = 'oldman'
+        addMeleeAttackEvents(self, 12)
     }
 
     function load()

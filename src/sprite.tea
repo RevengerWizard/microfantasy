@@ -172,7 +172,7 @@ export class Sprite
         }
 
         self.frameIndex = frame
-        self.frame = self.frames[self.frameIndex]
+        self.frame = self.frames[self.frameIndex - 1]
         self.frameTimer = self.frame['duration']
     }
 

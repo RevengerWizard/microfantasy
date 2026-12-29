@@ -1,0 +1,229 @@
+import math
+
+from "src/particle" import ParticleEmitter
+
+const sprites = [
+    "particle_blood",
+    "particle_blue",
+    "particle_coin",
+    "particle_fire",
+    "particle_green",
+    "particle_red",
+    "particle_yellow"
+]
+
+const fields = [
+    "sprite", "spawn rate", "max particles", "velocity min x", "velocity max x",
+    "velocity min y", "velocity max y", "lifetime min", "lifetime max",
+    "gravity x", "gravity y", "spread x", "spread y", "size min", "size max",
+    "rotation min", "rotation max", "turbulence x", "turbulence y",
+    "emission radius", "fade in", "fade out", "emission shape"
+]
+
+var config
+var emitter
+var spriteIndex = 3
+var selectedField = 0
+var active = true
+
+function resetConfig()
+{
+    config = {
+        imagePath = "asset/${sprites[spriteIndex]}.png",
+        position = {x = 148, y = 104},
+        spawnRate = 0.04,
+        velocityRange = {minX = -12, maxX = 12, minY = -18, maxY = 4},
+        lifetimeRange = {min = 0.4, max = 1.0},
+        gravity = {x = 0, y = 12},
+        spread = {x = 4, y = 4},
+        maxParticles = 48,
+        sizeRange = {min = 0.5, max = 1.0},
+        rotationSpeed = {min = -1, max = 1},
+        turbulence = {x = 0.5, y = 0.5},
+        emissionShape = "circle",
+        emissionRadius = 8,
+        fadeInTime = 0.08,
+        fadeOutTime = 0.2
+    }
+    emitter = ParticleEmitter.new(config)
+    if active { emitter.start() }
+}
+
+function syncEmitter()
+{
+    emitter.spawnRate = config['spawnRate']
+    emitter.velocityRange = config['velocityRange']
+    emitter.lifetimeRange = config['lifetimeRange']
+    emitter.gravity = config['gravity']
+    emitter.spread = config['spread']
+    emitter.maxParticles = config['maxParticles']
+    emitter.sizeRange = config['sizeRange']
+    emitter.rotationSpeed = config['rotationSpeed']
+    emitter.turbulence = config['turbulence']
+    emitter.emissionShape = config['emissionShape']
+    emitter.emissionRadius = config['emissionRadius']
+    emitter.fadeInTime = config['fadeInTime']
+    emitter.fadeOutTime = config['fadeOutTime']
+}
+
+function changeSprite(direction)
+{
+    spriteIndex = (spriteIndex + direction + sprites.len) % sprites.len
+    config['imagePath'] = "asset/${sprites[spriteIndex]}.png"
+    emitter.stop()
+    emitter.clear()
+    emitter = ParticleEmitter.new(config)
+    if active { emitter.start() }
+}
+
+function adjust(delta)
+{
+    if selectedField == 0
+    {
+        changeSprite(delta < 0 and -1 or 1)
+        return
+    }
+
+    switch selectedField
+    case 1
+    {
+        config['spawnRate'] = math.max(0.005, config['spawnRate'] + delta * 0.005)
+    }
+    case 2
+    {
+        config['maxParticles'] = math.max(1, math.min(200, config['maxParticles'] + delta))
+    }
+    case 3 { config['velocityRange']['minX'] += delta }
+    case 4 { config['velocityRange']['maxX'] += delta }
+    case 5 { config['velocityRange']['minY'] += delta }
+    case 6 { config['velocityRange']['maxY'] += delta }
+    case 7 { config['lifetimeRange']['min'] = math.max(0.05, config['lifetimeRange']['min'] + delta * 0.05) }
+    case 8 { config['lifetimeRange']['max'] = math.max(0.05, config['lifetimeRange']['max'] + delta * 0.05) }
+    case 9 { config['gravity']['x'] += delta }
+    case 10 { config['gravity']['y'] += delta }
+    case 11 { config['spread']['x'] = math.max(0, config['spread']['x'] + delta) }
+    case 12 { config['spread']['y'] = math.max(0, config['spread']['y'] + delta) }
+    case 13 { config['sizeRange']['min'] = math.max(0.1, config['sizeRange']['min'] + delta * 0.1) }
+    case 14 { config['sizeRange']['max'] = math.max(0.1, config['sizeRange']['max'] + delta * 0.1) }
+    case 15 { config['rotationSpeed']['min'] += delta * 0.25 }
+    case 16 { config['rotationSpeed']['max'] += delta * 0.25 }
+    case 17 { config['turbulence']['x'] = math.max(0, config['turbulence']['x'] + delta * 0.1) }
+    case 18 { config['turbulence']['y'] = math.max(0, config['turbulence']['y'] + delta * 0.1) }
+    case 19 { config['emissionRadius'] = math.max(0, config['emissionRadius'] + delta) }
+    case 20 { config['fadeInTime'] = math.max(0, config['fadeInTime'] + delta * 0.02) }
+    case 21 { config['fadeOutTime'] = math.max(0, config['fadeOutTime'] + delta * 0.02) }
+    case 22
+    {
+        config['emissionShape'] = config['emissionShape'] == "circle" and "point" or "circle"
+    }
+
+    syncEmitter()
+}
+
+function fieldValue(index)
+{
+    if index == 0 { return sprites[spriteIndex] }
+    else if index == 1 { return "%.3f".format(config['spawnRate']) }
+    else if index == 2 { return tostring(config['maxParticles']) }
+    else if index == 3 { return tostring(config['velocityRange']['minX']) }
+    else if index == 4 { return tostring(config['velocityRange']['maxX']) }
+    else if index == 5 { return tostring(config['velocityRange']['minY']) }
+    else if index == 6 { return tostring(config['velocityRange']['maxY']) }
+    else if index == 7 { return "%.2f".format(config['lifetimeRange']['min']) }
+    else if index == 8 { return "%.2f".format(config['lifetimeRange']['max']) }
+    else if index == 9 { return tostring(config['gravity']['x']) }
+    else if index == 10 { return tostring(config['gravity']['y']) }
+    else if index == 11 { return tostring(config['spread']['x']) }
+    else if index == 12 { return tostring(config['spread']['y']) }
+    else if index == 13 { return "%.1f".format(config['sizeRange']['min']) }
+    else if index == 14 { return "%.1f".format(config['sizeRange']['max']) }
+    else if index == 15 { return "%.2f".format(config['rotationSpeed']['min']) }
+    else if index == 16 { return "%.2f".format(config['rotationSpeed']['max']) }
+    else if index == 17 { return "%.1f".format(config['turbulence']['x']) }
+    else if index == 18 { return "%.1f".format(config['turbulence']['y']) }
+    else if index == 19 { return tostring(config['emissionRadius']) }
+    else if index == 20 { return "%.2f".format(config['fadeInTime']) }
+    else if index == 21 { return "%.2f".format(config['fadeOutTime']) }
+    else { return config['emissionShape'] }
+}
+
+export function enter()
+{
+    if emitter == nil
+    {
+        spriteIndex = 3
+        selectedField = 0
+        active = true
+        resetConfig()
+    }
+}
+
+export function update(dt)
+{
+    emitter.setPosition(config['position']['x'], config['position']['y'])
+    emitter.update(dt)
+}
+
+export function draw()
+{
+    micro.gfx.setColor(255, 255, 255, 255)
+    micro.gfx.print("Particle emitter editor  F5 return  ENTER start/stop  SPACE burst", 3, 3)
+
+    const first = math.max(0, math.min(selectedField - 5, fields.len - 11))
+    for var row = 0; row < 11; row += 1
+    {
+        const index = first + row
+        const y = 22 + row * 12
+        if index == selectedField
+        {
+            micro.gfx.setColor(255, 220, 100, 255)
+            micro.gfx.print("> " + fields[index] + ": " + fieldValue(index), 4, y)
+            micro.gfx.setColor(255, 255, 255, 255)
+        }
+        else
+        {
+            micro.gfx.print("  " + fields[index] + ": " + fieldValue(index), 4, y)
+        }
+    }
+
+    emitter.draw()
+    micro.gfx.print("UP/DOWN select  LEFT/RIGHT change  C clear  R reset", 3, 188)
+}
+
+export function keydown(key)
+{
+    if key == "up"
+    {
+        selectedField = (selectedField + fields.len - 1) % fields.len
+    }
+    else if key == "down"
+    {
+        selectedField = (selectedField + 1) % fields.len
+    }
+    else if key == "left"
+    {
+        adjust(-1)
+    }
+    else if key == "right"
+    {
+        adjust(1)
+    }
+    else if key == "enter"
+    {
+        active = not active
+        if active { emitter.start() }
+        else { emitter.stop() }
+    }
+    else if key == "space"
+    {
+        emitter.emit(20)
+    }
+    else if key == "c"
+    {
+        emitter.clear()
+    }
+    else if key == "r"
+    {
+        resetConfig()
+    }
+}

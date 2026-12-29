@@ -649,7 +649,7 @@ class World
         {
             rect = self.rects[item]
             if (not filter or filter(item))
-                and rect_containsPoint(rect.x, rect.y, rect.w, rect.h, x, y)
+                and rect_containsPoint(rect['x'], rect['y'], rect['w'], rect['h'], x, y)
             {
                 items.add(item)
             }

@@ -34,11 +34,17 @@ export class Player
         self.defaultSprite = nil
         self.weaponSprite = nil
         self.isHit = false
+        self.isDead = false
+        self.deathAnimationFinished = false
         self.hitTimer = 0
         self.hitDuration = 0.2
         self.fallPeakY = nil
+        self.groundType = nil
+        self.dropThroughTimer = 0
         self.landSound = micro.Source.fromData(micro.Data.fromFile("sound/land.ogg"))
         self.landSound.setGain(0.25)
+        self.thudSound = micro.Source.fromData(micro.Data.fromFile("sound/thud.ogg"))
+        self.thudSound.setGain(0.35)
         self.jumpSound = micro.Source.fromData(micro.Data.fromFile("sound/jump.ogg"))
         self.jumpSound.setGain(0.25)
         self.bloodEffect = {
@@ -72,12 +78,18 @@ export class Player
         self.px = 2
         self.defaultSprite = sprite
         self.sprite = self.defaultSprite
+        self.sprite.onTagEnd('die', function() {
+            self.sprite.pause()
+            self.sprite.setFrame(27)
+            self.deathAnimationFinished = true
+        })
     }
 
     function hit(direction=1)
     {
-        if not self.isHit
+        if not self.isDead and not self.isHit
         {
+            self.thudSound.play(true)
             self.isHit = true
             self.hitTimer = self.hitDuration
 
@@ -94,7 +106,60 @@ export class Player
             self.dy = -0.58
             Effect.new(self.x + 2, self.y + 2, self.bloodEffect, 0.45, 5)
             ui.damage(0.5)
+            if ui.getHearts() <= 0
+            {
+                self.die()
+            }
         }
+    }
+
+    function die()
+    {
+        if self.isDead { return }
+        self.isDead = true
+        self.isHit = false
+        self.isClimb = false
+        self.isJump = false
+        self.isGround = false
+        self.groundType = nil
+        self.dropThroughTimer = 0
+        self.dx = 0
+        if self.hasWeapon
+        {
+            self.weapon.drop(self.x, self.y - 4)
+            self.weapon = nil
+            self.weaponSprite = nil
+            self.hasWeapon = false
+        }
+        self.sprite = self.defaultSprite
+        self.sprite.setTag('die')
+        self.sprite.play()
+    }
+
+    function respawn()
+    {
+        const checkpoint = level.getCheckpoint()
+        self.x = checkpoint[0]
+        self.y = checkpoint[1]
+        self.dx = 0
+        self.dy = 0
+        self.isDead = false
+        self.deathAnimationFinished = false
+        self.isHit = false
+        self.hitTimer = 0
+        self.isClimb = false
+        self.isJump = false
+        self.isGround = false
+        self.isStairs = false
+        self.groundType = nil
+        self.fallPeakY = nil
+        self.dropThroughTimer = 0
+        self.state = 'idle'
+        self.sprite = self.defaultSprite
+        self.sprite.setTag('idle')
+        self.sprite.play()
+        level.getWorld().update(self, self.x, self.y)
+        ui.reset()
     }
 
     function updateSprite()
@@ -162,9 +227,50 @@ export class Player
     function update(dt)
     {
         const world = level.getWorld()
-        const filter = level.filter
+        const dropThrough = self.dropThroughTimer > 0 or
+            (micro.keyboard.wasPressed('down') and self.isGround and self.groundType == 'platform')
+        const filter = function(item, other) {
+            if other is Map
+            {
+                if other['type'] == 'platform'
+                {
+                    return dropThrough ? false : 'slide'
+                }
+                if other['type'] == 'solid'
+                {
+                    return 'slide'
+                }
+            }
+        }
         const gravity = level.gravity
         self.sprite.update(dt)
+
+        if self.isDead
+        {
+            self.dx = 0
+            self.dy = self.dy + gravity * dt
+            const res = world.move(self, self.x, self.y + self.dy, filter)
+            self.x = res[0]
+            self.y = res[1]
+            const cols = res[2]
+            for var i = 0; i < cols.len; i += 1
+            {
+                if cols[i]['normal']['y'] == -1
+                {
+                    self.dy = 0
+                }
+                else if cols[i]['normal']['y'] == 1
+                {
+                    self.dy = -self.dy / 4
+                }
+            }
+            return
+        }
+
+        if self.dropThroughTimer > 0
+        {
+            self.dropThroughTimer = math.max(0, self.dropThroughTimer - dt)
+        }
 
         self.isClimb = false
         self.interactedWithObject = false
@@ -209,6 +315,16 @@ export class Player
                 self.dy *= dt
                 self.isHit = false
             }
+        }
+
+        if micro.keyboard.wasPressed('down') and self.isGround and self.groundType == 'platform'
+        {
+            self.dropThroughTimer = 0.2
+            self.isGround = false
+            self.isJump = false
+            self.groundType = nil
+            self.fallPeakY = self.y
+            self.dy = math.max(self.dy, 0.5)
         }
 
         if not self.isClimb
@@ -319,6 +435,7 @@ export class Player
                     if cols[i]['normal']['y'] == -1
                     {
                         self.dy = 0
+                        self.groundType = cols[i]['other']['type']
                         if not self.isGround
                         {
                             if self.fallPeakY != nil and self.y - self.fallPeakY >= 10
@@ -334,6 +451,7 @@ export class Player
                     {
                         self.dy = -self.dy / 4
                         self.isGround = false
+                        self.groundType = nil
                         self.isJump = true
                     }
                     if cols[i]['normal']['x'] != 0
@@ -345,6 +463,7 @@ export class Player
             else
             {
                 self.isGround = false
+                self.groundType = nil
                 if self.fallPeakY == nil
                 {
                     self.fallPeakY = self.y
@@ -381,6 +500,13 @@ export class Player
 
     function draw(x=0, y=0)
     {
+        if self.isDead
+        {
+            self.sprite.draw((self.x + self.px) - x, self.y - y,
+                            0, self.sx, 1, self.ox, self.oy)
+            return
+        }
+
         if self.state == 'climb'
         {
             self.sprite.setTag(self.state)
